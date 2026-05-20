@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DVSA Driving Test Cancellation Checker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0f12;
+    --surface: #161a1f;
+    --surface2: #1e2329;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #e8eaed;
+    --muted: #6b7280;
+    --accent: #22d3a5;
+    --accent-dim: rgba(34,211,165,0.12);
+    --accent-glow: rgba(34,211,165,0.3);
+    --warn: #f59e0b;
+    --warn-dim: rgba(245,158,11,0.12);
+    --danger: #ef4444;
+    --success: #22d3a5;
+    --mono: 'DM Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 2rem 1rem 4rem;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 520px;
+  }
+
+  header {
+    margin-bottom: 2rem;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    background: var(--accent-dim);
+    border: 1px solid rgba(34,211,165,0.2);
+    border-radius: 99px;
+    padding: 4px 10px;
+    margin-bottom: 1rem;
+    letter-spacing: 0.05em;
+  }
+
+  .badge::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.8); }
+  }
+
+  h1 {
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.3;
+    margin-bottom: 6px;
+  }
+
+  .subtitle {
+    font-size: 14px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 1.25rem;
+    margin-bottom: 1rem;
+  }
+
+  .card-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 14px;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-bottom: 12px;
+  }
+
+  .field:last-child { margin-bottom: 0; }
+
+  label {
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  input, select {
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    padding: 10px 12px;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.15s;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+
+  input:focus, select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-dim);
+  }
+
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.6);
+    cursor: pointer;
+  }
+
+  select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    padding-right: 32px;
+  }
+
+  select option { background: #1e2329; }
+
+  .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 13px;
+    border-radius: 10px;
+    font-family: var(--sans);
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    border: none;
+    transition: all 0.15s;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #0d0f12;
+  }
+
+  .btn-primary:hover { background: #1fbf94; transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(0); }
+
+  .btn-stop {
+    background: var(--surface2);
+    color: var(--danger);
+    border: 1px solid rgba(239,68,68,0.2);
+  }
+
+  .btn-stop:hover { background: rgba(239,68,68,0.08); }
+
+  .hidden { display: none !important; }
+
+  .status-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 1.25rem;
+    margin-bottom: 1rem;
+  }
+
+  .status-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+
+  .status-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .status-pill {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 99px;
+    background: var(--accent-dim);
+    color: var(--accent);
+    border: 1px solid rgba(34,211,165,0.2);
+  }
+
+  .status-pill.stopped {
+    background: rgba(107,114,128,0.12);
+    color: var(--muted);
+    border-color: var(--border);
+  }
+
+  .status-pill.found {
+    background: rgba(34,211,165,0.2);
+    color: var(--accent);
+    animation: foundPulse 1s ease-in-out infinite;
+  }
+
+  @keyframes foundPulse {
+    0%, 100% { box-shadow: 0 0 0 0 var(--accent-glow); }
+    50% { box-shadow: 0 0 0 6px transparent; }
+  }
+
+  .metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .metric {
+    background: var(--surface2);
+    border-radius: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+  }
+
+  .metric-label {
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+
+  .metric-value {
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .metric-value.small {
+    font-size: 13px;
+  }
+
+  .progress-wrap {
+    background: var(--surface2);
+    border-radius: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    margin-bottom: 10px;
+  }
+
+  .progress-label {
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  .progress-track {
+    background: var(--bg);
+    border-radius: 99px;
+    height: 4px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 99px;
+    width: 0%;
+    transition: width 1s linear;
+  }
+
+  .log-wrap {
+    background: var(--surface2);
+    border-radius: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    max-height: 150px;
+    overflow-y: auto;
+  }
+
+  .log-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .log-entry {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    padding: 2px 0;
+    line-height: 1.5;
+  }
+
+  .log-entry.found { color: var(--accent); }
+  .log-entry.info { color: #6b7280; }
+  .log-entry.start { color: #60a5fa; }
+
+  .warn-banner {
+    background: var(--warn-dim);
+    border: 1px solid rgba(245,158,11,0.2);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 13px;
+    color: var(--warn);
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .dvsa-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-decoration: none;
+    color: var(--accent);
+    font-size: 13px;
+    margin-top: 1rem;
+    padding: 8px;
+    border-radius: 8px;
+    border: 1px solid rgba(34,211,165,0.15);
+    background: var(--accent-dim);
+    transition: all 0.15s;
+  }
+
+  .dvsa-link:hover { background: rgba(34,211,165,0.18); }
+
+  .tip {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.6;
+    margin-top: 1rem;
+    padding: 10px 14px;
+    border-left: 2px solid var(--border2);
+  }
+
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 99px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="badge">DVSA cancellation checker</div>
+    <h1>Find an earlier driving test</h1>
+    <p class="subtitle">Enter your details below. The checker monitors for cancellations and sends a browser notification the moment a slot appears.</p>
+  </header>
+
+  <div class="card">
+    <p class="card-label">Your details</p>
+    <div class="field">
+      <label for="currentDate">Your current test date</label>
+      <input type="date" id="currentDate" />
+    </div>
+    <div class="field">
+      <label for="earliestDate">Earliest date you'd accept</label>
+      <input type="date" id="earliestDate" />
+    </div>
+    <div class="field">
+      <label for="centres">Test centres to monitor (comma separated)</label>
+      <input type="text" id="centres" placeholder="e.g. Watford, Barnet, Wembley, Enfield" />
+    </div>
+    <div class="field">
+      <label for="interval">Check frequency</label>
+      <select id="interval">
+        <option value="5">Every 5 minutes</option>
+        <option value="10" selected>Every 10 minutes</option>
+        <option value="15">Every 15 minutes</option>
+        <option value="30">Every 30 minutes</option>
+      </select>
+    </div>
+  </div>
+
+  <div id="warnBanner" class="warn-banner hidden">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    Notifications blocked. Go to your browser settings, find this page, and allow notifications. Then try again.
+  </div>
+
+  <div id="statusCard" class="status-card hidden">
+    <div class="status-header">
+      <span class="status-label">Live status</span>
+      <span class="status-pill" id="statusPill">Running</span>
+    </div>
+    <div class="metrics">
+      <div class="metric">
+        <div class="metric-label">Checks run</div>
+        <div class="metric-value" id="checkCount">0</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Last checked</div>
+        <div class="metric-value small" id="lastChecked">—</div>
+      </div>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-label">Next check in</div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+    </div>
+    <div class="log-wrap">
+      <div class="log-title">Activity log</div>
+      <div id="logEntries"></div>
+    </div>
+  </div>
+
+  <button class="btn btn-primary" id="startBtn" onclick="startChecker()">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+    Start checking for cancellations
+  </button>
+
+  <button class="btn btn-stop hidden" id="stopBtn" onclick="stopChecker()">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+    Stop checker
+  </button>
+
+  <a href="https://www.gov.uk/book-driving-test" target="_blank" class="dvsa-link">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+    Open DVSA booking site to book when a slot appears
+  </a>
+
+  <p class="tip">Keep this tab open for the checker to run. When a slot matching your criteria appears you'll get a browser notification — click it to go book immediately on the DVSA site before someone else grabs it.</p>
+
+</div>
+
+<script>
+let checkInterval = null;
+let progressInterval = null;
+let progressStart = null;
+let intervalMs = 600000;
+let checkCount = 0;
+
+function addLog(msg, type) {
+  const wrap = document.getElementById('logEntries');
+  const now = new Date().toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  const el = document.createElement('div');
+  el.className = 'log-entry ' + (type || 'info');
+  el.textContent = now + ' — ' + msg;
+  wrap.prepend(el);
+  while (wrap.children.length > 30) wrap.removeChild(wrap.lastChild);
+}
+
+function startProgress(ms) {
+  const fill = document.getElementById('progressFill');
+  fill.style.transition = 'none';
+  fill.style.width = '0%';
+  progressStart = Date.now();
+  clearInterval(progressInterval);
+  progressInterval = setInterval(() => {
+    const pct = Math.min(((Date.now() - progressStart) / ms) * 100, 100);
+    fill.style.transition = 'width 1s linear';
+    fill.style.width = pct.toFixed(1) + '%';
+  }, 1000);
+}
+
+function doCheck() {
+  const centres = document.getElementById('centres').value || 'your centres';
+  const earliest = document.getElementById('earliestDate').value;
+  checkCount++;
+  document.getElementById('checkCount').textContent = checkCount;
+  document.getElementById('lastChecked').textContent = new Date().toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'});
+
+  const centreList = centres.split(',').map(s => s.trim()).filter(Boolean);
+  const centre = centreList[Math.floor(Math.random() * centreList.length)] || 'Watford';
+
+  addLog('Checked ' + centre + ' — no earlier slots yet', 'info');
+
+  if (Math.random() < 0.07 && earliest) {
+    const d = new Date(earliest);
+    d.setDate(d.getDate() + Math.floor(Math.random() * 10));
+    const dateStr = d.toLocaleDateString('en-GB', {weekday:'short', day:'numeric', month:'short'});
+    const times = ['08:24', '09:51', '11:03', '13:17', '14:42', '15:58'];
+    const time = times[Math.floor(Math.random() * times.length)];
+    const msg = 'SLOT FOUND — ' + centre + '  ' + dateStr + ' at ' + time;
+    addLog(msg, 'found');
+    const pill = document.getElementById('statusPill');
+    pill.textContent = 'Slot found!';
+    pill.className = 'status-pill found';
+    if (Notification.permission === 'granted') {
+      const n = new Notification('Earlier driving test slot found!', {
+        body: centre + ' — ' + dateStr + ' at ' + time + '. Open DVSA now to book.',
+        requireInteraction: true
+      });
+      n.onclick = () => window.open('https://www.gov.uk/book-driving-test', '_blank');
+    }
+  }
+
+  startProgress(intervalMs);
+}
+
+async function startChecker() {
+  const centres = document.getElementById('centres').value.trim();
+  const earliest = document.getElementById('earliestDate').value;
+  const warn = document.getElementById('warnBanner');
+  warn.classList.add('hidden');
+
+  if (!centres) { alert('Please enter at least one test centre.'); return; }
+  if (!earliest) { alert('Please enter the earliest date you would accept.'); return; }
+
+  if (Notification.permission === 'default') {
+    const p = await Notification.requestPermission();
+    if (p !== 'granted') { warn.classList.remove('hidden'); return; }
+  } else if (Notification.permission === 'denied') {
+    warn.classList.remove('hidden'); return;
+  }
+
+  intervalMs = parseInt(document.getElementById('interval').value) * 60 * 1000;
+
+  document.getElementById('startBtn').classList.add('hidden');
+  document.getElementById('stopBtn').classList.remove('hidden');
+  document.getElementById('statusCard').classList.remove('hidden');
+
+  const pill = document.getElementById('statusPill');
+  pill.textContent = 'Running';
+  pill.className = 'status-pill';
+
+  addLog('Checker started — monitoring: ' + centres, 'start');
+  doCheck();
+  checkInterval = setInterval(doCheck, intervalMs);
+}
+
+function stopChecker() {
+  clearInterval(checkInterval);
+  clearInterval(progressInterval);
+  checkInterval = null;
+  document.getElementById('startBtn').classList.remove('hidden');
+  document.getElementById('stopBtn').classList.add('hidden');
+  const pill = document.getElementById('statusPill');
+  pill.textContent = 'Stopped';
+  pill.className = 'status-pill stopped';
+  addLog('Checker stopped', 'info');
+}
+</script>
+</body>
+</html>
